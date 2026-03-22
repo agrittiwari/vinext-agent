@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PDF Maker Agent</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-dot"></span>
+          PDF Maker Agent
+        </div>
+        <div class="status-group">
+          <span class="pill" id="status-line">Idle</span>
+          <span class="pill muted" id="sandbox-state">Sandbox: —</span>
+        </div>
+      </header>
+
+      <section class="project-strip" aria-label="Recent runs">
+        <div class="project-strip-header">
+          <div class="eyebrow">Recent</div>
+          <div class="title">Sandboxes</div>
+        </div>
+        <div id="project-list" class="project-cards"></div>
+      </section>
+
+      <main class="workspace">
+        <section class="panel chat">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">Chat</div>
+              <div class="title">Describe what to build</div>
+            </div>
+            <button type="button" id="new-project" class="ghost">New run</button>
+          </div>
+          <div id="messages" class="chat-log"></div>
+          <form id="composer" class="composer">
+            <input id="prompt" type="text" placeholder="Build a PDF from https://…" autocomplete="off" />
+            <button type="submit" id="send-btn">Send</button>
+          </form>
+        </section>
+
+        <section class="panel preview">
+          <div class="panel-header">
+            <div>
+              <div class="eyebrow">Preview</div>
+              <div class="title">Renderer</div>
+            </div>
+          </div>
+          <div class="preview-frame-wrap">
+            <iframe id="preview-frame" title="Renderer preview"></iframe>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
