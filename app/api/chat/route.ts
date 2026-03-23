@@ -5,7 +5,7 @@ import { toPrompt } from '@/lib/prompt'
 import ratelimit from '@/lib/ratelimit'
 import { fragmentSchema as schema } from '@/lib/schema'
 import { Templates } from '@/lib/templates'
-import { streamObject, LanguageModel, CoreMessage } from 'ai'
+import { streamText, LanguageModel, ModelMessage, Output } from 'ai'
 
 export const maxDuration = 300
 
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
     model,
     config,
   }: {
-    messages: CoreMessage[]
+    messages: ModelMessage[]
     userID: string | undefined
     teamID: string | undefined
     template: Templates
@@ -55,9 +55,11 @@ export async function POST(req: Request) {
   const modelClient = getModelClient(model, config)
 
   try {
-    const stream = await streamObject({
-      model: modelClient as LanguageModel,
-      schema,
+    const stream = await streamText({
+      output:Output.object({
+        schema
+      }),
+      model: modelClient as unknown as LanguageModel,
       system: toPrompt(template),
       messages,
       maxRetries: 0, // do not retry on errors

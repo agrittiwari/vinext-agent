@@ -1,11 +1,21 @@
 import { FragmentSchema } from '@/lib/schema'
 import { ExecutionResultInterpreter, ExecutionResultWeb } from '@/lib/types'
-import { Daytona } from '@daytonaio/sdk'
+import { Daytona, Image } from '@daytonaio/sdk'
 import { getTemplateConfig } from '@/lib/templates'
 
 const sandboxTimeout = 10 * 60 * 1000 // 10 minute in ms
 
 export const maxDuration = 60
+
+// Define a declarative image with all necessary dependencies for PDF rendering
+const pdfRendererImage = Image.base('mcr.microsoft.com/playwright:v1.43.0-focal')
+  .runCommands(
+    'apt-get update && apt-get install -y python3 python3-pip libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 libffi-dev libssl-dev libjpeg-dev zlib1g-dev libmagic1 fonts-dejavu fonts-liberation',
+    'python3 -m pip install --no-cache-dir --upgrade pip',
+    'python3 -m pip install --no-cache-dir reportlab weasyprint pdfplumber pypdf pillow',
+    'npm install -g pnpm@9'
+  )
+  .workdir('/home/daytona')
 
 export async function POST(req: Request) {
   const {
@@ -25,7 +35,6 @@ export async function POST(req: Request) {
   const apiKey = process.env.DAYTONA_API_KEY
   const organizationId = process.env.DAYTONA_ORG_ID
   const apiUrl = process.env.DAYTONA_API_URL || 'https://app.daytona.io/api'
-  const snapshot = process.env.DAYTONA_SNAPSHOT_NAME || 'pdf-renderer-full'
 
   if (!apiKey) {
     return new Response(
@@ -36,9 +45,9 @@ export async function POST(req: Request) {
 
   const daytona = new Daytona({ apiKey, organizationId, apiUrl })
 
-  // Create a sandbox
+  // Create a sandbox with declarative image
   const sandbox = await daytona.create({
-    snapshot,
+    image: pdfRendererImage,
     public: true,
     name: `fragment-${fragment.template}-${Date.now()}`,
     labels: {

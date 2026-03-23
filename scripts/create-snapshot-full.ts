@@ -12,15 +12,13 @@ if (!apiKey || !organizationId) {
 async function main() {
   const snapshotName = process.env.DAYTONA_SNAPSHOT_NAME_FULL || 'pdf-renderer-full';
 
-  const dfCommands = [
-    'RUN apt-get update && apt-get install -y python3 python3-pip libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 libffi-dev libssl-dev libjpeg-dev zlib1g-dev libmagic1 fonts-dejavu fonts-liberation',
-    'RUN python3 -m pip install --no-cache-dir --upgrade pip',
-    'RUN python3 -m pip install --no-cache-dir reportlab weasyprint pdfplumber pypdf pillow',
-    'RUN npm install -g pnpm@9',
-  ];
-
   const image = Image.base('mcr.microsoft.com/playwright:v1.43.0-focal')
-    .dockerfileCommands(dfCommands)
+    .runCommands(
+      'apt-get update && apt-get install -y python3 python3-pip libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libpangoft2-1.0-0 libffi-dev libssl-dev libjpeg-dev zlib1g-dev libmagic1 fonts-dejavu fonts-liberation',
+      'python3 -m pip install --no-cache-dir --upgrade pip'
+    )
+    .pipInstall(['reportlab', 'weasyprint', 'pdfplumber', 'pypdf', 'pillow'])
+    .runCommands('npm install -g pnpm@9')
     .workdir('/home/daytona');
 
   const daytona = new Daytona({ apiKey, organizationId, apiUrl });

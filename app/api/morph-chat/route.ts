@@ -4,7 +4,7 @@ import { getModelClient, LLMModel, LLMModelConfig } from '@/lib/models'
 import { applyPatch } from '@/lib/morph'
 import ratelimit from '@/lib/ratelimit'
 import { FragmentSchema, morphEditSchema, MorphEditSchema } from '@/lib/schema'
-import { generateObject, LanguageModel, CoreMessage } from 'ai'
+import { generateText, LanguageModel, ModelMessage, Output } from 'ai'
 
 export const maxDuration = 300
 
@@ -24,7 +24,7 @@ export async function POST(req: Request) {
     config,
     currentFragment,
   }: {
-    messages: CoreMessage[]
+    messages: ModelMessage[]
     model: LLMModel
     config: LLMModelConfig
     currentFragment: FragmentSchema
@@ -64,16 +64,18 @@ ${currentFragment.code}
 
 `
 
-    const result = await generateObject({
-      model: modelClient as LanguageModel,
+    const result = await generateText({
+      model: modelClient as unknown as LanguageModel,
+      output: Output.object({
+        schema: morphEditSchema
+      }),
       system: contextualSystemPrompt,
       messages,
-      schema: morphEditSchema,
       maxRetries: 0,
       ...modelParams,
     })
 
-    const editInstructions = result.object
+    const editInstructions = result.output
 
     // Apply edits using Morph
     const morphResult = await applyPatch({
