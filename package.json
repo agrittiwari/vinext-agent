@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev:server": "tsx watch src/index.ts",
-    "dev:next": "next dev --turbo",
+    "dev:next": "next dev",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:next\"",
     "build:server": "tsc -p tsconfig.server.json",
     "build:next": "next build",
@@ -87,10 +87,12 @@
     "@types/yargs": "^17.0.33",
     "eslint": "^8",
     "eslint-config-next": "14.2.35",
+    "node-polyfill-webpack-plugin": "^4.1.0",
     "postcss": "^8",
     "tailwindcss": "^3.4.1",
     "tsx": "^4.20.3",
     "typescript": "^5.6.3",
+    "unenv": "^2.0.0-rc.14",
     "wrangler": "^3.80.0"
   },
   "overrides": {

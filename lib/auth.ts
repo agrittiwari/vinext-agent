@@ -4,32 +4,11 @@ import { Session } from '@supabase/supabase-js'
 import { usePostHog } from 'posthog-js/react'
 import { useState, useEffect } from 'react'
 
-type UserTeam = {
-  email: string
-  id: string
-  name: string
-  tier: string
-}
-
-export async function getUserTeam(
-  session: Session,
-): Promise<UserTeam | undefined> {
-  const { data: defaultTeam } = await supabase!
-    .from('users_teams')
-    .select('teams (id, name, tier, email)')
-    .eq('user_id', session?.user.id)
-    .eq('is_default', true)
-    .single()
-
-  return defaultTeam?.teams as unknown as UserTeam
-}
-
 export function useAuth(
   setAuthDialog: (value: boolean) => void,
   setAuthView: (value: ViewType) => void,
 ) {
   const [session, setSession] = useState<Session | null>(null)
-  const [userTeam, setUserTeam] = useState<UserTeam | undefined>(undefined)
   const [recovery, setRecovery] = useState(false)
   const posthog = usePostHog()
 
@@ -42,7 +21,6 @@ export function useAuth(
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session)
       if (session) {
-        getUserTeam(session).then(setUserTeam)
         if (!session.user.user_metadata.is_fragments_user) {
           supabase?.auth.updateUser({
             data: { is_fragments_user: true },
@@ -72,7 +50,6 @@ export function useAuth(
       }
 
       if (_event === 'SIGNED_IN' && !recovery) {
-        getUserTeam(session as Session).then(setUserTeam)
         setAuthDialog(false)
         if (!session?.user.user_metadata.is_fragments_user) {
           supabase?.auth.updateUser({
@@ -99,6 +76,5 @@ export function useAuth(
 
   return {
     session,
-    userTeam,
   }
 }

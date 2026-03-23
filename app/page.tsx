@@ -47,7 +47,7 @@ export default function Home() {
   const [authView, setAuthView] = useState<ViewType>('sign_in')
   const [isRateLimited, setIsRateLimited] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
-  const { session, userTeam } = useAuth(setAuthDialog, setAuthView)
+  const { session } = useAuth(setAuthDialog, setAuthView)
   const [useMorphApply, setUseMorphApply] = useLocalStorage(
     'useMorphApply',
     process.env.NEXT_PUBLIC_USE_MORPH_APPLY === 'true',
@@ -80,10 +80,9 @@ export default function Home() {
       : { [selectedTemplate]: templates[selectedTemplate] }
   const lastMessage = messages[messages.length - 1]
 
-  // Determine which API to use based on morph toggle and existing fragment
-  const shouldUseMorph =
-    useMorphApply && fragment && fragment.code && fragment.file_path
-  const apiEndpoint = shouldUseMorph ? '/api/morph-chat' : '/api/chat'
+  // Use skill-agent endpoint
+  const apiEndpoint = '/api/skill-agent'
+  const shouldUseMorph = false
 
   const { object, submit, isLoading, stop, error } = useObject({
     api: apiEndpoint,
@@ -98,32 +97,44 @@ export default function Home() {
     },
     onFinish: async ({ object: fragment, error }) => {
       if (!error) {
-        // send it to /api/sandbox
-        console.log('fragment', fragment)
-        setIsPreviewLoading(true)
-        posthog.capture('fragment_generated', {
-          template: fragment?.template,
-        })
+        // Check if fragment contains previewUrl (skill-agent response)
+        const skillFragment = fragment as any
+        if (skillFragment.previewUrl && skillFragment.sbxId) {
+          // Use preview URL directly
+          const skillResult = { url: skillFragment.previewUrl, sbxId: skillFragment.sbxId, template: skillFragment.template } as ExecutionResult
+          setResult(skillResult)
+          setCurrentPreview({ fragment, result: skillResult })
+          setMessage({ result: skillResult })
+          setCurrentTab('fragment')
+          setIsPreviewLoading(false)
+        } else {
+          // Traditional flow: send fragment to /api/sandbox
+          console.log('fragment', fragment)
+          setIsPreviewLoading(true)
+          posthog.capture('fragment_generated', {
+            template: fragment?.template,
+          })
 
-        const response = await fetch('/api/sandbox', {
-          method: 'POST',
-          body: JSON.stringify({
-            fragment,
-            userID: session?.user?.id,
-            teamID: userTeam?.id,
-            accessToken: session?.access_token,
-          }),
-        })
+          const response = await fetch('/api/sandbox', {
+            method: 'POST',
+            body: JSON.stringify({
+              fragment,
+              userID: session?.user?.id,
+              teamID: undefined,
+              accessToken: session?.access_token,
+            }),
+          })
 
-        const result = await response.json()
-        console.log('result', result)
-        posthog.capture('sandbox_created', { url: result.url })
+          const result = await response.json()
+          console.log('result', result)
+          posthog.capture('sandbox_created', { url: result.url })
 
-        setResult(result)
-        setCurrentPreview({ fragment, result })
-        setMessage({ result })
-        setCurrentTab('fragment')
-        setIsPreviewLoading(false)
+          setResult(result)
+          setCurrentPreview({ fragment, result })
+          setMessage({ result })
+          setCurrentTab('fragment')
+          setIsPreviewLoading(false)
+        }
       }
     },
   })
@@ -196,7 +207,7 @@ export default function Home() {
 
     submit({
       userID: session?.user?.id,
-      teamID: userTeam?.id,
+      teamID: undefined,
       messages: toAISDKMessages(updatedMessages),
       template: currentTemplate,
       model: currentModel,
@@ -217,7 +228,7 @@ export default function Home() {
   function retry() {
     submit({
       userID: session?.user?.id,
-      teamID: userTeam?.id,
+      teamID: undefined,
       messages: toAISDKMessages(messages),
       template: currentTemplate,
       model: currentModel,
@@ -347,7 +358,7 @@ export default function Home() {
           </ChatInput>
         </div>
         <Preview
-          teamID={userTeam?.id}
+          teamID={undefined}
           accessToken={session?.access_token}
           selectedTab={currentTab}
           onSelectedTabChange={setCurrentTab}

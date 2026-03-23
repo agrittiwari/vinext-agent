@@ -75,7 +75,7 @@ ${currentFragment.code}
       ...modelParams,
     })
 
-    const editInstructions = result.output
+    const editInstructions = result.output as MorphEditSchema
 
     // Apply edits using Morph
     const morphResult = await applyPatch({

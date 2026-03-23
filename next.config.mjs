@@ -13,6 +13,16 @@ const nextConfig = {
       }
     ]
   },
+  webpack: (config, { isServer }) => {
+    if (isServer) {
+      config.ignoreWarnings = [
+        { module: /require-in-the-middle/ },
+        { module: /@opentelemetry/ },
+        /Critical dependency/,
+      ];
+    }
+    return config;
+  },
 }
 
 export default nextConfig
