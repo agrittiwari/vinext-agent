@@ -2,34 +2,22 @@ import { handleChatStream } from '@mastra/ai-sdk'
 import { createUIMessageStreamResponse } from 'ai'
 import { mastra } from '@/mastra'
 import { NextResponse } from 'next/server'
-import { createSkillAgent } from '@/mastra/agents/skill-agent'
+import { skillAgent } from '@/mastra/agents/skill-agent'
+
+// Register agent with Mastra
+mastra.addAgent(skillAgent)
 
 export async function POST(req: Request) {
   try {
-    const { agent, sandbox, sessionId } = await createSkillAgent()
-    
-    // Register agent with Mastra
-    mastra.addAgent(agent)
-
     const params = await req.json()
 
     const stream = await handleChatStream({
       mastra,
-      agentId: agent.id,
+      agentId: skillAgent.id,
       params: {
         ...params,
       },
     })
-
-    // Schedule cleanup
-    setTimeout(async () => {
-      try {
-        await sandbox.delete()
-        console.log('Sandbox cleaned up:', sandbox.id)
-      } catch {
-        // Ignore cleanup errors
-      }
-    }, 60000)
 
     return createUIMessageStreamResponse({ stream } as any)
   } catch (error: any) {

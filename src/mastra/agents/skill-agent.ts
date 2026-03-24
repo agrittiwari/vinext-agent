@@ -1,145 +1,101 @@
 import { Agent } from '@mastra/core/agent'
-import { createMastraSandboxTools, type SkillMetadata } from '../tools/sandbox-tools'
-import { Daytona } from '@daytonaio/sdk'
+import { Workspace, LocalFilesystem, LocalSandbox } from '@mastra/core/workspace'
+import { DaytonaSandbox } from '../tools/daytona-sandbox'
 
-const snapshotName = process.env.DAYTONA_SNAPSHOT_NAME || 'pdf-edit-minimal'
-
-function parseFrontmatter(content: string) {
-  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
-  if (!match?.[1]) throw new Error('No frontmatter found')
-  const lines = match[1].split('\n')
-  const result: Record<string, string> = {}
-  for (const line of lines) {
-    const colonIndex = line.indexOf(':')
-    if (colonIndex > 0) {
-      const key = line.slice(0, colonIndex).trim()
-      const value = line.slice(colonIndex + 1).trim().replace(/^["']|["']$/g, '')
-      result[key] = value
-    }
-  }
-  if (!result.name || !result.description) {
-    throw new Error('Missing name or description in frontmatter')
-  }
-  return result as { name: string; description: string }
+export interface SkillAgentOptions {
+  /** Use local sandbox instead of Daytona cloud */
+  local?: boolean
+  /** Custom workspace base path (local mode) */
+  workspacePath?: string
+  /** Daytona sandbox ID to connect to */
+  sandboxId?: string
+  /** Custom model ID */
+  model?: string
 }
 
-async function discoverSkills(
-  readFile: (path: string) => Promise<string>,
-  readdir: (path: string) => Promise<{ name: string; isDirectory: boolean }[]>,
-  directories: string[]
-): Promise<SkillMetadata[]> {
-  const skills: SkillMetadata[] = []
-  const seenNames = new Set<string>()
-
-  for (const dir of directories) {
-    let entries: { name: string; isDirectory: boolean }[]
-    try {
-      entries = await readdir(dir)
-    } catch {
-      continue
-    }
-
-    for (const entry of entries) {
-      if (!entry.isDirectory) continue
-
-      const skillDir = `${dir}/${entry.name}`
-      const skillFile = `${skillDir}/SKILL.md`
-
-      try {
-        const content = await readFile(skillFile)
-        const frontmatter = parseFrontmatter(content)
-
-        if (seenNames.has(frontmatter.name)) continue
-        seenNames.add(frontmatter.name)
-
-        skills.push({
-          name: frontmatter.name,
-          description: frontmatter.description,
-          path: skillDir,
-        })
-      } catch {
-        continue
-      }
-    }
-  }
-  return skills
-}
-
-function buildSkillsPrompt(skills: SkillMetadata[]): string {
-  const skillsList = skills
-    .map(s => `- ${s.name}: ${s.description}`)
-    .join('\n')
-
-  return `
-## Available Skills
-${skillsList}
-
-Use the \`loadSkill\` tool to load a skill when the user's request
-would benefit from specialized instructions.
-`
-}
-
-export async function createSkillAgent(sandboxId?: string) {
-  const apiKey = process.env.DAYTONA_API_KEY
-  const organizationId = process.env.DAYTONA_ORG_ID
-  const apiUrl = process.env.DAYTONA_API_URL || 'https://app.daytona.io/api'
-
-  if (!apiKey) {
-    throw new Error('Missing DAYTONA_API_KEY')
-  }
-
-  const daytona = new Daytona({ apiKey, organizationId, apiUrl })
-
-  let sandbox
-  if (sandboxId) {
-    sandbox = await daytona.get(sandboxId)
-  } else {
-    sandbox = await daytona.create({
-      snapshot: snapshotName,
-      public: true,
-      name: `skill-agent-${Date.now()}`,
-      autoDeleteInterval: 300,
+function createWorkspace(options: SkillAgentOptions = {}): Workspace {
+  if (options.local) {
+    // Local development workspace
+    const basePath = options.workspacePath || './workspace'
+    return new Workspace({
+      filesystem: new LocalFilesystem({ basePath }),
+      sandbox: new LocalSandbox({ workingDirectory: basePath }),
+      skills: ['/home/daytona/skills'],
     })
   }
 
-  await sandbox.waitUntilStarted(300)
-
-  const sessionId = `session-${Date.now()}`
-  await sandbox.process.createSession(sessionId)
-
-  // Create initial tools for skill discovery
-  const initialTools = createMastraSandboxTools(sandbox, sessionId, [])
-  const skills = await discoverSkills(initialTools.readFileFn, initialTools.readdirFn, [
-    '/home/daytona/skills/pdf-generator',
-  ])
-
-  // Recreate tools with discovered skills
-  const sandboxTools = createMastraSandboxTools(sandbox, sessionId, skills)
-  const systemPrompt = `
-You are a helpful coding assistant with access to PDF processing skills.
-When the user asks about PDF generation, manipulation, or extraction, use the loadSkill tool to get detailed instructions.
-Then use the bash tool to execute commands and readFile tool to read files.
-${buildSkillsPrompt(skills)}
-`
-
-  const agent = new Agent({
-    id: 'skill-agent',
-    name: 'Skill Agent',
-    instructions: systemPrompt,
-    model: {
-      id: 'openai/gpt-4o',
-    },
-    tools: {
-      readFile: sandboxTools.readFile,
-      bash: sandboxTools.bash,
-      loadSkill: sandboxTools.loadSkill,
-    },
+  // Cloud Daytona workspace
+  const daytonaSandbox = new DaytonaSandbox({
+    sandboxId: options.sandboxId,
+    snapshot: process.env.DAYTONA_SNAPSHOT_NAME || 'pdf-edit-minimal',
+    autoDeleteInterval: 300,
   })
 
-  return {
-    agent,
-    sandbox,
-    sessionId,
-    previewUrl: await sandbox.getSignedPreviewUrl(80, 86400),
-  }
+  return new Workspace({
+    sandbox: daytonaSandbox,
+    skills: ['/home/daytona/skills'],
+  })
 }
+
+const agentInstructions = `
+# Mastra Skill Agent
+
+You are a PDF processing assistant with access to sandbox tools for code execution and file management.
+
+## Core Capabilities
+
+You have access to workspace tools for:
+- **Filesystem Operations**: Read, write, list, delete files and directories
+- **Command Execution**: Run shell commands, build scripts, and install packages
+- **Skills**: Load specialized instructions for PDF generation/manipulation
+
+## Workflow
+
+1. **Check Environment**: Use file tools to explore the workspace
+2. **Load Skills**: Use skill tools to get PDF-specific instructions when needed
+3. **Write Files**: Create necessary files using write_file tool
+4. **Execute Code**: Run commands using execute_command tool
+5. **Read Results**: Use read_file to verify outputs
+
+## Best Practices
+
+- Use appropriate timeouts for long-running operations
+- Check file existence with list_files before operations when uncertain
+- Provide clear, actionable error messages when operations fail
+- Work within the sandbox environment - all operations are isolated
+
+## Output Format
+
+When completing a task, provide:
+- A summary of what was accomplished
+- Any relevant file paths or outputs
+- Next steps if applicable
+`
+
+let currentAgent: Agent | null = null
+
+export function createSkillAgent(options: SkillAgentOptions = {}): Agent {
+  const modelId = options.model || process.env.MODEL || 'openai/gpt-4o'
+
+  const workspace = createWorkspace(options)
+
+  currentAgent = new Agent({
+    id: 'skill-agent',
+    name: 'Skill Agent',
+    instructions: agentInstructions,
+    model: {
+      id: modelId as `${string}/${string}`,
+    },
+    workspace,
+    defaultOptions: { maxSteps: 20 },
+  })
+
+  return currentAgent
+}
+
+// Export a default agent instance for cloud use
+export const skillAgent = createSkillAgent()
+
+// Export local agent factory
+export const createLocalSkillAgent = (workspacePath?: string) =>
+  createSkillAgent({ local: true, workspacePath })
