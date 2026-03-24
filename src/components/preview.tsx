@@ -26,6 +26,8 @@ export function Preview({
   fragment,
   result,
   onClose,
+  sandboxId,
+  sessionId,
 }: {
   teamID: string | undefined
   accessToken: string | undefined
@@ -36,6 +38,8 @@ export function Preview({
   fragment?: DeepPartial<FragmentSchema>
   result?: ExecutionResult
   onClose: () => void
+  sandboxId?: string
+  sessionId?: string
 }) {
   if (!fragment) {
     return null

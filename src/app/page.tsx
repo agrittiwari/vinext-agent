@@ -9,37 +9,33 @@ import { ChatSettings } from '@/components/chat-settings'
 import { NavBar } from '@/components/navbar'
 import { Preview } from '@/components/preview'
 import { useAuth } from '@/lib/auth'
-import { Message, toAISDKMessages, toMessageImage } from '@/lib/messages'
+import { Message } from '@/lib/messages'
 import { LLMModelConfig } from '@/lib/models'
 import modelsList from '@/lib/models.json'
-import { FragmentSchema, fragmentSchema as schema } from '@/lib/schema'
+import { FragmentSchema } from '@/lib/schema'
 import { supabase } from '@/lib/supabase'
 import templates from '@/lib/templates'
 import { ExecutionResult } from '@/lib/types'
-import { DeepPartial } from 'ai'
-import { experimental_useObject as useObject } from '@ai-sdk/react'
+import { DeepPartial, DefaultChatTransport } from 'ai'
+import { useChat } from '@ai-sdk/react'
 import { usePostHog } from 'posthog-js/react'
 import { SetStateAction, useEffect, useState } from 'react'
 import { useLocalStorage } from 'usehooks-ts'
 import { PRODUCT_GITHUB_URL, CONTACT_TWITTER, CONTACT_DISCORD } from '@/constants'
+import type { AgentUIMessage } from '@/ai/agent'
 
 export default function Home() {
   const [chatInput, setChatInput] = useLocalStorage('chat', '')
   const [files, setFiles] = useState<File[]>([])
-  const [selectedTemplate, setSelectedTemplate] = useState<string>(
-    'auto',
-  )
+  const [selectedTemplate, setSelectedTemplate] = useState<string>('auto')
   const [languageModel, setLanguageModel] = useLocalStorage<LLMModelConfig>(
     'languageModel',
-    {
-      model: 'claude-sonnet-4-20250514',
-    },
+    { model: 'claude-sonnet-4-20250514' },
   )
 
   const posthog = usePostHog()
 
   const [result, setResult] = useState<ExecutionResult>()
-  const [messages, setMessages] = useState<Message[]>([])
   const [fragment, setFragment] = useState<DeepPartial<FragmentSchema>>()
   const [currentTab, setCurrentTab] = useState<'code' | 'fragment'>('code')
   const [isPreviewLoading, setIsPreviewLoading] = useState(false)
@@ -47,6 +43,9 @@ export default function Home() {
   const [authView, setAuthView] = useState<ViewType>('sign_in')
   const [isRateLimited, setIsRateLimited] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
+  const [threadId, setThreadId] = useState<string>(() => `thread-${Date.now()}`)
+  const [sandboxId, setSandboxId] = useState<string | null>(null)
+  const [sessionId, setSessionId] = useState<string | null>(null)
   const { session } = useAuth(setAuthDialog, setAuthView)
   const [useMorphApply, setUseMorphApply] = useLocalStorage(
     'useMorphApply',
@@ -74,111 +73,84 @@ export default function Home() {
       setLanguageModel({ ...languageModel, model: defaultModel.id })
     }
   }, [languageModel.model])
+
   const currentTemplate =
     selectedTemplate === 'auto'
       ? templates
       : { [selectedTemplate]: templates[selectedTemplate] }
-  const lastMessage = messages[messages.length - 1]
 
-  // Use skill-agent endpoint
+  // Use skill-agent endpoint with useChat
   const apiEndpoint = '/api/skill-agent'
   const shouldUseMorph = false
 
-  const { object, submit, isLoading, stop, error } = useObject({
-    api: apiEndpoint,
-    schema,
-    onError: (error) => {
-      console.error('Error submitting request:', error)
-      if (error.message.includes('limit')) {
+  const {
+    messages: chatMessages,
+    sendMessage,
+    status,
+    stop,
+    error,
+    setMessages,
+  } = useChat<AgentUIMessage>({
+    transport: new DefaultChatTransport({
+      api: apiEndpoint,
+      prepareSendMessagesRequest: async ({ messages }) => {
+        return {
+          body: {
+            messages,
+            threadId,
+          },
+        }
+      },
+    }),
+    onError: (err) => {
+      console.error('Error submitting request:', err)
+      if (err.message?.includes('limit')) {
         setIsRateLimited(true)
       }
-
-      setErrorMessage(error.message)
+      setErrorMessage(err.message)
     },
-    onFinish: async ({ object: fragment, error }) => {
-      if (!error) {
-        // Check if fragment contains previewUrl (skill-agent response)
-        const skillFragment = fragment as any
-        if (skillFragment.previewUrl && skillFragment.sbxId) {
-          // Use preview URL directly
-          const skillResult = { url: skillFragment.previewUrl, sbxId: skillFragment.sbxId, template: skillFragment.template } as ExecutionResult
+    onData: (dataPart) => {
+      // Handle data parts containing sandbox info during streaming
+      if (dataPart && typeof dataPart === 'object') {
+        const data = dataPart as any
+        if (data.sandboxId) setSandboxId(data.sandboxId)
+        if (data.sessionId) setSessionId(data.sessionId)
+        if (data.sbxId) setSandboxId(data.sbxId)
+        if (data.previewUrl) {
+          const skillResult = {
+            url: data.previewUrl,
+            sbxId: data.sbxId || sandboxId,
+            template: data.template
+          } as ExecutionResult
           setResult(skillResult)
-          setCurrentPreview({ fragment, result: skillResult })
-          setMessage({ result: skillResult })
           setCurrentTab('fragment')
-          setIsPreviewLoading(false)
-        } else {
-          // Traditional flow: send fragment to /api/sandbox
-          console.log('fragment', fragment)
-          setIsPreviewLoading(true)
-          posthog.capture('fragment_generated', {
-            template: fragment?.template,
-          })
-
-          const response = await fetch('/api/sandbox', {
-            method: 'POST',
-            body: JSON.stringify({
-              fragment,
-              userID: session?.user?.id,
-              teamID: undefined,
-              accessToken: session?.access_token,
-            }),
-          })
-
-          const result = await response.json()
-          console.log('result', result)
-          posthog.capture('sandbox_created', { url: result.url })
-
-          setResult(result)
-          setCurrentPreview({ fragment, result })
-          setMessage({ result })
-          setCurrentTab('fragment')
-          setIsPreviewLoading(false)
         }
       }
     },
+    onFinish: async ({ message }) => {
+      // Fetch sandboxId for this thread if not already set
+      if (!sandboxId) {
+        try {
+          const res = await fetch(`/api/skill-agent?threadId=${threadId}`)
+          if (res.ok) {
+            const data = await res.json()
+            setSandboxId(data.sandboxId)
+            setSessionId(data.sessionId)
+          }
+        } catch (err) {
+          console.error('Failed to fetch sandbox info:', err)
+        }
+      }
+
+      setIsPreviewLoading(false)
+    },
   })
 
-  useEffect(() => {
-    if (object) {
-      setFragment(object)
-      const content: Message['content'] = [
-        { type: 'text', text: object.commentary || '' },
-        { type: 'code', text: object.code || '' },
-      ]
-
-      if (!lastMessage || lastMessage.role !== 'assistant') {
-        addMessage({
-          role: 'assistant',
-          content,
-          object,
-        })
-      }
-
-      if (lastMessage && lastMessage.role === 'assistant') {
-        setMessage({
-          content,
-          object,
-        })
-      }
-    }
-  }, [object])
+  const isLoading = status === 'streaming' || status === 'submitted'
 
   useEffect(() => {
     if (error) stop()
   }, [error])
-
-  function setMessage(message: Partial<Message>, index?: number) {
-    setMessages((previousMessages) => {
-      const updatedMessages = [...previousMessages]
-      updatedMessages[index ?? previousMessages.length - 1] = {
-        ...previousMessages[index ?? previousMessages.length - 1],
-        ...message,
-      }
-
-      return updatedMessages
-    })
-  }
 
   async function handleSubmitAuth(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -191,33 +163,13 @@ export default function Home() {
       stop()
     }
 
-    const content: Message['content'] = [{ type: 'text', text: chatInput }]
-    const images = await toMessageImage(files)
-
-    if (images.length > 0) {
-      images.forEach((image) => {
-        content.push({ type: 'image', image })
-      })
-    }
-
-    const updatedMessages = addMessage({
-      role: 'user',
-      content,
-    })
-
-    submit({
-      userID: session?.user?.id,
-      teamID: undefined,
-      messages: toAISDKMessages(updatedMessages),
-      template: currentTemplate,
-      model: currentModel,
-      config: languageModel,
-      ...(shouldUseMorph && fragment ? { currentFragment: fragment } : {}),
-    })
+    // Send message using useChat
+    sendMessage({ text: chatInput })
 
     setChatInput('')
     setFiles([])
     setCurrentTab('code')
+    setIsPreviewLoading(true)
 
     posthog.capture('chat_submit', {
       template: selectedTemplate,
@@ -226,20 +178,16 @@ export default function Home() {
   }
 
   function retry() {
-    submit({
-      userID: session?.user?.id,
-      teamID: undefined,
-      messages: toAISDKMessages(messages),
-      template: currentTemplate,
-      model: currentModel,
-      config: languageModel,
-      ...(shouldUseMorph && fragment ? { currentFragment: fragment } : {}),
-    })
-  }
-
-  function addMessage(message: Message) {
-    setMessages((previousMessages) => [...previousMessages, message])
-    return [...messages, message]
+    if (chatMessages.length > 0) {
+      const lastUserMessage = [...chatMessages].reverse().find(m => m.role === 'user')
+      if (lastUserMessage) {
+        const textPart = lastUserMessage.parts.find(p => p.type === 'text')
+        if (textPart && textPart.type === 'text') {
+          sendMessage({ text: textPart.text })
+          setIsPreviewLoading(true)
+        }
+      }
+    }
   }
 
   function handleSaveInputChange(e: React.ChangeEvent<HTMLTextAreaElement>) {
@@ -281,6 +229,9 @@ export default function Home() {
     setResult(undefined)
     setCurrentTab('code')
     setIsPreviewLoading(false)
+    setThreadId(`thread-${Date.now()}`)
+    setSandboxId(null)
+    setSessionId(null)
   }
 
   function setCurrentPreview(preview: {
@@ -292,9 +243,32 @@ export default function Home() {
   }
 
   function handleUndo() {
-    setMessages((previousMessages) => [...previousMessages.slice(0, -2)])
+    setMessages((prev) => prev.slice(0, -2))
     setCurrentPreview({ fragment: undefined, result: undefined })
   }
+
+  // Convert AgentUIMessage[] to legacy Message[] for backward compatibility
+  const messages: Message[] = chatMessages.map((m) => {
+    const textContent = m.parts
+      .filter(p => p.type === 'text')
+      .map(p => ({ type: 'text' as const, text: (p as any).text }))
+    
+    const toolContent = m.parts
+      .filter(p => p.type.startsWith('tool-'))
+      .map(p => ({
+        type: 'tool' as const,
+        toolName: p.type.replace('tool-', ''),
+        state: (p as any).state || 'output-available',
+        input: (p as any).input,
+        output: (p as any).output,
+      }))
+    
+    return {
+      role: m.role as 'user' | 'assistant',
+      content: [...textContent, ...toolContent],
+      object: undefined,
+    }
+  })
 
   return (
     <main className="flex min-h-screen max-h-screen">
@@ -316,8 +290,8 @@ export default function Home() {
             signOut={logout}
             onSocialClick={handleSocialClick}
             onClear={handleClearChat}
-            canClear={messages.length > 0}
-            canUndo={messages.length > 1 && !isLoading}
+            canClear={chatMessages.length > 0}
+            canUndo={chatMessages.length > 1 && !isLoading}
             onUndo={handleUndo}
           />
           <Chat
@@ -367,6 +341,8 @@ export default function Home() {
           fragment={fragment}
           result={result as ExecutionResult}
           onClose={() => setFragment(undefined)}
+          sandboxId={sandboxId || undefined}
+          sessionId={sessionId || undefined}
         />
       </div>
     </main>

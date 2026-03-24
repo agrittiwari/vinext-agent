@@ -17,9 +17,17 @@ export type MessageImage = {
   image: string
 }
 
+export type MessageTool = {
+  type: 'tool'
+  toolName: string
+  state: 'input-streaming' | 'input-available' | 'output-available' | 'output-error'
+  input?: Record<string, unknown>
+  output?: unknown
+}
+
 export type Message = {
   role: 'assistant' | 'user'
-  content: Array<MessageText | MessageCode | MessageImage>
+  content: Array<MessageText | MessageCode | MessageImage | MessageTool>
   object?: DeepPartial<FragmentSchema>
   result?: ExecutionResult
 }
