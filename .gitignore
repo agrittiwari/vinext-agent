@@ -116,3 +116,6 @@ Thumbs.db
 # temporary files
 *.tmp
 *.temp
+
+# AI SDK DevTools
+.devtools/

@@ -7,6 +7,7 @@
     "dev:server": "tsx watch src/index.ts",
     "dev:next": "next dev",
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:next\"",
+    "dev:tools": "npx @ai-sdk/devtools",
     "build:server": "tsc -p tsconfig.server.json",
     "build:next": "next build",
     "build": "npm run build:server && npm run build:next",
@@ -23,6 +24,7 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^3.0.63",
+    "@ai-sdk/devtools": "^0.0.15",
     "@ai-sdk/fireworks": "^2.0.42",
     "@ai-sdk/google": "^3.0.52",
     "@ai-sdk/google-vertex": "^4.0.93",
@@ -54,6 +56,7 @@
     "@vercel/analytics": "^1.5.0",
     "@vercel/kv": "^2.0.0",
     "ai": "^6.0.134",
+    "ai-sdk-provider-opencode-sdk": "^3.0.1",
     "cheerio": "^1.0.0-rc.12",
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.1.1",
@@ -103,6 +106,5 @@
         "glob": "10.5.0"
       }
     }
-  },
-  "packageManager": "pnpm@10.32.1+sha512.a706938f0e89ac1456b6563eab4edf1d1faf3368d1191fc5c59790e96dc918e4456ab2e67d613de1043d2e8c81f87303e6b40d4ffeca9df15ef1ad567348f2be"
+  }
 }
