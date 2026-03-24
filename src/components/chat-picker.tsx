@@ -7,7 +7,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { LLMModel, LLMModelConfig } from '@/lib/models'
 import { getTemplateId, Templates } from '@/lib/templates'
 import 'core-js/features/object/group-by.js'
 import { Sparkles } from 'lucide-react'
@@ -17,16 +16,10 @@ export function ChatPicker({
   templates,
   selectedTemplate,
   onSelectedTemplateChange,
-  models,
-  languageModel,
-  onLanguageModelChange,
 }: {
   templates: Templates
   selectedTemplate: string
   onSelectedTemplateChange: (template: string) => void
-  models: LLMModel[]
-  languageModel: LLMModelConfig
-  onLanguageModelChange: (config: LLMModelConfig) => void
 }) {
   return (
     <div className="flex items-center space-x-2">
@@ -72,7 +65,7 @@ export function ChatPicker({
           </SelectContent>
         </Select>
       </div>
-      <div className="flex flex-col">
+      {/* <div className="flex flex-col">
         <Select
           name="languageModel"
           defaultValue={languageModel.model}
@@ -105,7 +98,7 @@ export function ChatPicker({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </div> */}
     </div>
   )
 }

@@ -5,7 +5,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu'
-import { Input } from './ui/input'
 import { Label } from './ui/label'
 import { Switch } from './ui/switch'
 import {
@@ -14,21 +13,12 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from './ui/tooltip'
-import { LLMModelConfig } from '@/lib/models'
-import { ExternalLink, Settings2 } from 'lucide-react'
+import { Settings2, ExternalLink } from 'lucide-react'
 
 export function ChatSettings({
-  apiKeyConfigurable,
-  baseURLConfigurable,
-  languageModel,
-  onLanguageModelChange,
   useMorphApply,
   onUseMorphApplyChange,
 }: {
-  apiKeyConfigurable: boolean
-  baseURLConfigurable: boolean
-  languageModel: LLMModelConfig
-  onLanguageModelChange: (model: LLMModelConfig) => void
   useMorphApply: boolean
   onUseMorphApplyChange: (enabled: boolean) => void
 }) {
@@ -47,7 +37,7 @@ export function ChatSettings({
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
-          <TooltipContent>LLM settings</TooltipContent>
+          <TooltipContent>Settings</TooltipContent>
         </Tooltip>
       </TooltipProvider>
       <DropdownMenuContent align="start">
@@ -72,7 +62,7 @@ export function ChatSettings({
           </a>
         </div>
         <DropdownMenuSeparator />
-        {apiKeyConfigurable && (
+        {/* {apiKeyConfigurable && (
           <>
             <div className="flex flex-col gap-2 px-2 py-2">
               <Label htmlFor="apiKey">API Key</Label>
@@ -228,7 +218,7 @@ export function ChatSettings({
               }
             />
           </div>
-        </div>
+        </div> */}
       </DropdownMenuContent>
     </DropdownMenu>
   )

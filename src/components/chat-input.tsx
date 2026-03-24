@@ -24,7 +24,7 @@ export function ChatInput({
   input,
   handleInputChange,
   handleSubmit,
-  isMultiModal,
+  isMultiModal = false,
   files,
   handleFileChange,
   children,
@@ -38,7 +38,7 @@ export function ChatInput({
   input: string
   handleInputChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void
   handleSubmit: (e: React.FormEvent<HTMLFormElement>) => void
-  isMultiModal: boolean
+  isMultiModal?: boolean
   files: File[]
   handleFileChange: (change: SetStateAction<File[]>) => void
   children: React.ReactNode
