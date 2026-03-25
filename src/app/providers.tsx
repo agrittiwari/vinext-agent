@@ -1,9 +1,8 @@
 'use client'
 
-import { ThemeProvider as NextThemesProvider } from 'next-themes'
-import { type ThemeProviderProps } from 'next-themes/dist/types'
 import posthog from 'posthog-js'
 import { PostHogProvider as PostHogProviderJS } from 'posthog-js/react'
+import { useEffect, useState } from 'react'
 
 if (typeof window !== 'undefined' && process.env.NEXT_PUBLIC_ENABLE_POSTHOG) {
   posthog.init(process.env.NEXT_PUBLIC_POSTHOG_KEY ?? '', {
@@ -23,6 +22,26 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
   )
 }
 
-export function ThemeProvider({ children, ...props }: ThemeProviderProps) {
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>
+interface ThemeProviderProps {
+  children: React.ReactNode
+  attribute?: string
+  defaultTheme?: string
+  enableSystem?: boolean
+  disableTransitionOnChange?: boolean
+}
+
+export function ThemeProvider({ children, attribute = 'class', defaultTheme = 'dark' }: ThemeProviderProps) {
+  const [theme, setTheme] = useState(defaultTheme)
+
+  useEffect(() => {
+    const stored = localStorage.getItem('theme')
+    if (stored) setTheme(stored)
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.setAttribute(attribute, theme)
+    localStorage.setItem('theme', theme)
+  }, [theme, attribute])
+
+  return <>{children}</>
 }

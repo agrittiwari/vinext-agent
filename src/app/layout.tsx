@@ -3,7 +3,7 @@
 import './globals.css'
 import { PostHogProvider, ThemeProvider } from './providers'
 import { Toaster } from '@/components/ui/toaster'
-import { Analytics } from '@vercel/analytics/next'
+
 import { Inter } from 'next/font/google'
 import { PRODUCT_NAME, PRODUCT_DESCRIPTION } from '@/constants'
 import { AuthDialog } from '@/components/auth-dialog'
@@ -33,7 +33,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <PostHogProvider>
-        <body className={inter.className}>
+        <body className={inter.className} suppressHydrationWarning>
           <ThemeProvider
             attribute="class"
             defaultTheme="dark"
@@ -61,7 +61,6 @@ export default function RootLayout({
             {children}
           </ThemeProvider>
           <Toaster />
-          <Analytics />
         </body>
       </PostHogProvider>
     </html>

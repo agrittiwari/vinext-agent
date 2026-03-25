@@ -2,7 +2,7 @@ import { supabase } from './supabase'
 import { ViewType } from '@/components/auth'
 import { Session } from '@supabase/supabase-js'
 import { usePostHog } from 'posthog-js/react'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 export function useAuth(
   setAuthDialog: (value: boolean) => void,
@@ -11,11 +11,16 @@ export function useAuth(
   const [session, setSession] = useState<Session | null>(null)
   const [recovery, setRecovery] = useState(false)
   const posthog = usePostHog()
+  const initialized = useRef(false)
 
   useEffect(() => {
     if (!supabase) {
-      console.warn('Supabase is not initialized')
-      return setSession({ user: { email: 'demo@agrittiwari.dev' } } as Session)
+      if (!initialized.current) {
+        initialized.current = true
+        console.warn('Supabase is not initialized')
+        setSession({ user: { email: 'demo@agrittiwari.dev' } } as Session)
+      }
+      return
     }
 
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -72,7 +77,7 @@ export function useAuth(
     })
 
     return () => subscription.unsubscribe()
-  }, [recovery, setAuthDialog, setAuthView, posthog])
+  }, [])
 
   return {
     session,

@@ -1,10 +1,17 @@
 import { handleAPIError, createRateLimitResponse } from '@/lib/api-errors'
 import { Duration } from '@/lib/duration'
-import { getModelClient, LLMModel, LLMModelConfig } from '@/lib/models'
+import { devModel } from '@/lib/model'
 import { applyPatch } from '@/lib/morph'
 import ratelimit from '@/lib/ratelimit'
 import { FragmentSchema, morphEditSchema, MorphEditSchema } from '@/lib/schema'
 import { generateText, LanguageModel, ModelMessage, Output } from 'ai'
+
+type LLMModel = string
+type LLMModelConfig = {
+  apiKey?: string
+  model?: string
+  [key: string]: unknown
+}
 
 export const maxDuration = 300
 
@@ -43,8 +50,7 @@ export async function POST(req: Request) {
     return createRateLimitResponse(limit)
   }
 
-  const { model: modelNameString, apiKey: modelApiKey, ...modelParams } = config
-  const modelClient = getModelClient(model, config)
+  const { model: _modelNameString, apiKey: _modelApiKey, ...modelParams } = config
 
   try {
     const contextualSystemPrompt = `You are a code editor. Generate a JSON response with exactly these fields:
@@ -65,7 +71,7 @@ ${currentFragment.code}
 `
 
     const result = await generateText({
-      model: modelClient as unknown as LanguageModel,
+      model: devModel as unknown as LanguageModel,
       output: Output.object({
         schema: morphEditSchema
       }),

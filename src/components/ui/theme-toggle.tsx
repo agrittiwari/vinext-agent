@@ -1,42 +1,42 @@
-import { Button } from '@/components/ui/button'
-import { MoonIcon, SunIcon } from 'lucide-react'
-import { useTheme } from 'next-themes'
-import { useState, useEffect, forwardRef } from 'react'
+'use client'
 
-export const ThemeToggle = forwardRef<
-  HTMLButtonElement,
-  {
-    className?: string
-  }
->(({ className, ...props }, ref) => {
-  const { setTheme, theme } = useTheme()
+import { Moon, Sun } from 'lucide-react'
+import { useState, useEffect } from 'react'
+
+export function ThemeToggle({ className }: { className?: string }) {
+  const [theme, setThemeState] = useState('dark')
   const [mounted, setMounted] = useState(false)
 
-  // useEffect only runs on the client, so now we can safely show the UI
   useEffect(() => {
+    const stored = localStorage.getItem('theme') || 'dark'
+    setThemeState(stored)
     setMounted(true)
   }, [])
 
+  const toggleTheme = () => {
+    const newTheme = theme === 'dark' ? 'light' : 'dark'
+    setThemeState(newTheme)
+    localStorage.setItem('theme', newTheme)
+    document.documentElement.classList.remove('light', 'dark')
+    document.documentElement.classList.add(newTheme)
+  }
+
   if (!mounted) {
-    return null
+    return <button className={className} aria-label="Toggle theme" />
   }
 
   return (
-    <Button
-      {...props}
-      ref={ref}
-      variant="ghost"
-      size="icon"
+    <button
+      type="button"
       className={className}
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      onClick={toggleTheme}
+      aria-label="Toggle theme"
     >
       {theme === 'light' ? (
-        <SunIcon className="h-4 w-4 md:h-5 md:w-5" />
+        <Sun className="h-4 w-4 md:h-5 md:w-5" />
       ) : (
-        <MoonIcon className="h-4 w-4 md:h-5 md:w-5" />
+        <Moon className="h-4 w-4 md:h-5 md:w-5" />
       )}
-    </Button>
+    </button>
   )
-})
-
-ThemeToggle.displayName = 'ThemeToggle'
+}
