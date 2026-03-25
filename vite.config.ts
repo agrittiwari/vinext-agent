@@ -2,7 +2,9 @@ import vinext from "vinext";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [vinext()],
+  plugins: [
+    vinext(),
+  ],
   server: {
     headers: {
       "X-Frame-Options": "DENY",
@@ -10,9 +12,8 @@ export default defineConfig({
     hmr: {
       overlay: false,
     },
-  
   },
   build: {
-    emptyOutDir: true // Ensures the directory is always emptied
-  }
+    emptyOutDir: true,
+  },
 });
