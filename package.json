@@ -1,7 +1,7 @@
 {
-  "name": "pdf-maker",
+  "name": "vinext-agent",
   "version": "0.1.0",
-  "private": true,
+  "private": false,
   "type": "module",
   "scripts": {
     "dev:server": "tsx watch src/index.ts",
